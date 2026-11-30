@@ -1,0 +1,9 @@
+netmonitor (0.1.0-1~ppa1) noble; urgency=medium
+
+  * Initial release.
+  * Ship the core CLI only; the Streamlit dashboard is left out because
+    streamlit is not in the Ubuntu archive (see README.Debian).
+  * Add a systemd service that runs as the 'netmonitor' system user with
+    CAP_NET_RAW and CAP_NET_ADMIN instead of root.
+
+ -- Demir Cücü <demircucu35@gmail.com>  Mon, 30 Nov 2026 19:54:45 +0300

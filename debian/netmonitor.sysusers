@@ -1,0 +1,3 @@
+# Unprivileged user for netmonitor.service; members of the group can read
+# the captured data in /var/lib/netmonitor.
+u netmonitor - "Network traffic monitor" /var/lib/netmonitor

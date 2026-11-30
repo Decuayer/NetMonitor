@@ -1,0 +1,22 @@
+#!/usr/bin/make -f
+
+# Show every command debhelper runs.
+#export DH_VERBOSE = 1
+
+%:
+	dh $@ --buildsystem=pybuild
+
+# The Streamlit dashboard needs streamlit, which is not in the archive.
+# Ship only the core: drop the dashboard subpackage after installation.
+# At this point pybuild has installed into python3.X/dist-packages;
+# dh_python3 moves it to python3/dist-packages later, hence the glob.
+execute_after_dh_auto_install:
+	rm -rf debian/netmonitor/usr/lib/python3*/dist-packages/netmonitor/dashboard
+
+# A packet capture service should not start just because it was installed:
+# the admin enables it explicitly (systemctl enable --now netmonitor).
+# Only --no-enable: deb-systemd-invoke never starts a disabled unit, so it
+# stays off after install, but is still restarted on upgrade and stopped on
+# removal once enabled (--no-start would drop those two steps as well).
+override_dh_installsystemd:
+	dh_installsystemd --no-enable

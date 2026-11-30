@@ -1,22 +1,21 @@
 """
 Enhanced Real-time Network Monitoring Dashboard
-Built with Streamlit with advanced analytics and filtering capabilities
+Built with Streamlit with advanced analytics and filtering capabilities.
+
+This file is a Streamlit script; launch it with `netmonitor dashboard`.
 """
 
 import streamlit as st
 import pandas as pd
 import numpy as np
 import time
-from datetime import datetime, timedelta
-import sys
-import os
+from datetime import datetime
 from collections import Counter
 
-# Add parent directory to path for imports
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from data_aggregator import get_aggregator
-from database import NetworkDatabase
+# Absolute imports: streamlit runs this file as a script, not as a module
+from netmonitor.data_aggregator import get_aggregator
+from netmonitor.database import NetworkDatabase
+from netmonitor.formatting import format_bytes, format_timestamp, categorize_unknown_app
 
 
 # Page configuration
@@ -52,23 +51,6 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-def format_bytes(bytes_val):
-    """Convert bytes to human-readable format"""
-    if bytes_val is None or bytes_val == 0:
-        return "0 B"
-    
-    for unit in ['B', 'KB', 'MB', 'GB', 'TB']:
-        if bytes_val < 1024:
-            return f"{bytes_val:.2f} {unit}"
-        bytes_val /= 1024
-    return f"{bytes_val:.2f} PB"
-
-
-def format_timestamp(ts):
-    """Convert Unix timestamp to readable format"""
-    return datetime.fromtimestamp(ts).strftime('%H:%M:%S')
-
-
 def smooth_bandwidth_data(data_points, window_size=5):
     """
     Apply moving average smoothing to bandwidth data.
@@ -92,46 +74,6 @@ def smooth_bandwidth_data(data_points, window_size=5):
     return np.concatenate([padding, smoothed])
 
 
-def categorize_unknown_app(dest_ip, dest_hostname):
-    """
-    Attempt to categorize Unknown apps based on destination.
-    
-    Args:
-        dest_ip: Destination IP address
-        dest_hostname: Resolved hostname
-        
-    Returns:
-        Best guess app name or 'Unknown'
-    """
-    if not dest_hostname or dest_hostname == 'Local Network':
-        # Check for common IP patterns
-        if dest_ip.startswith('192.168.') or dest_ip.startswith('10.'):
-            return 'Local Network'
-        return 'Unknown'
-    
-    hostname_lower = dest_hostname.lower()
-    
-    # Common service patterns
-    patterns = {
-        'google': 'Google Services',
-        'gstatic': 'Google Services',
-        'apple': 'Apple Services',
-        'icloud': 'Apple Services',
-        'microsoft': 'Microsoft Services',
-        'amazonaws': 'AWS Services',
-        'cloudfront': 'CDN Services',
-        'akamai': 'CDN Services',
-        'facebook': 'Meta Services',
-        'instagram': 'Meta Services',
-    }
-    
-    for pattern, service in patterns.items():
-        if pattern in hostname_lower:
-            return service
-    
-    return 'Unknown'
-
-
 def main():
     """Main dashboard application"""
     
@@ -141,7 +83,7 @@ def main():
     
     # Get data sources
     aggregator = get_aggregator()
-    db = NetworkDatabase()
+    db = NetworkDatabase(reader=True)
     
     # Check if we have live data or need to use database
     stats = aggregator.get_current_stats()
@@ -154,11 +96,11 @@ def main():
         # Data source indicator
         if has_live_data:
             st.success("📡 Live Data Active")
-            st.caption("Monitor.py is running")
+            st.caption("netmonitor is running")
         else:
             st.warning("📊 Database Mode")
             st.caption("Showing historical data")
-            st.caption("Start monitor.py for live updates")
+            st.caption("Start `sudo netmonitor run` for live updates")
         
         st.divider()
         

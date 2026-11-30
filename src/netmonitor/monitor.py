@@ -1,7 +1,7 @@
 """
 Network Monitor - Main Application
 Orchestrates packet capture, processing, and dashboard
-Requires sudo permissions on macOS
+Requires root on macOS and Linux
 """
 
 import sys
@@ -12,12 +12,13 @@ import signal
 from datetime import datetime
 
 # Import all components
-from packet_sniffer import PacketSniffer
-from process_mapper import get_mapper
-from dns_resolver import get_resolver
-from database import NetworkDatabase
-from data_aggregator import get_aggregator
-import config
+from .packet_sniffer import PacketSniffer
+from .process_mapper import get_mapper
+from .dns_resolver import get_resolver
+from .database import NetworkDatabase
+from .data_aggregator import get_aggregator
+from . import config
+from . import platform_support
 
 
 class NetworkMonitor:
@@ -26,8 +27,14 @@ class NetworkMonitor:
     Coordinates packet capture, processing, and data storage.
     """
     
-    def __init__(self):
-        """Initialize the network monitor"""
+    def __init__(self, interface=None):
+        """
+        Initialize the network monitor.
+        
+        Args:
+            interface: Interface to capture on (None = auto-detect)
+        """
+        self.interface = interface
         self.sniffer = None
         self.processor_thread = None
         self.is_running = False
@@ -37,6 +44,9 @@ class NetworkMonitor:
         self.mapper = get_mapper()
         self.resolver = get_resolver()
         self.aggregator = get_aggregator()
+        
+        # Addresses of this host, used to tell incoming from outgoing packets
+        self.local_ips = platform_support.local_addresses()
         
         # Batch processing
         self.batch_buffer = []
@@ -98,10 +108,10 @@ class NetworkMonitor:
         """
         enriched = packet_data.copy()
         
-        # Find process using this connection
-        local_port = packet_data.get('source_port')
-        remote_ip = packet_data.get('dest_ip')
-        remote_port = packet_data.get('dest_port')
+        # Find process using this connection (local end may be src or dst)
+        local_port, remote_ip, remote_port = platform_support.local_side(
+            packet_data, self.local_ips
+        )
         
         if local_port:
             pid, process_name = self.mapper.find_process_by_port(
@@ -116,11 +126,13 @@ class NetworkMonitor:
             else:
                 enriched['app_name'] = 'Unknown'
                 enriched['pid'] = None
+        else:
+            enriched['app_name'] = 'Unknown'
+            enriched['pid'] = None
         
-        # Resolve destination IP to hostname
-        dest_ip = packet_data.get('dest_ip')
-        if dest_ip and not self.resolver.is_local_ip(dest_ip):
-            hostname, category = self.resolver.resolve_and_categorize(dest_ip)
+        # Resolve the remote IP to a hostname (stored as dest_hostname)
+        if remote_ip and not self.resolver.is_local_ip(remote_ip):
+            hostname, category = self.resolver.resolve_and_categorize(remote_ip)
             enriched['dest_hostname'] = hostname
             enriched['category'] = category
         else:
@@ -139,19 +151,21 @@ class NetworkMonitor:
         print("Starting Network Monitor")
         print("="*60)
         
-        # Check for sudo permissions
-        if os.geteuid() != 0:
-            print("\n❌ ERROR: This application requires sudo permissions on macOS")
-            print("Please run with: sudo python monitor.py")
-            print("\nPacket capture on macOS requires root privileges to access")
-            print("the Berkeley Packet Filter (BPF) interface.")
+        # Check for capture permissions (root, or CAP_NET_RAW on Linux)
+        if not platform_support.has_capture_privileges():
+            print("\n❌ ERROR: This application requires root privileges")
+            print("Please run with: sudo netmonitor run")
+            print("\n" + platform_support.privilege_hint())
             sys.exit(1)
+        if not platform_support.is_root():
+            print("ℹ️  Running without root: processes of other users may "
+                  "show up as 'Unknown'.")
         
         self.is_running = True
         
         # Start packet sniffer
-        print(f"\n🔍 Starting packet sniffer on interface: {config.NETWORK_INTERFACE}")
-        self.sniffer = PacketSniffer(interface=config.NETWORK_INTERFACE)
+        self.sniffer = PacketSniffer(interface=self.interface)
+        print(f"\n🔍 Starting packet sniffer on interface: {self.sniffer.interface or 'scapy default'}")
         self.sniffer.start()
         
         # Wait a moment for sniffer to initialize
@@ -167,8 +181,8 @@ class NetworkMonitor:
         self.processor_thread.start()
         
         print("\n✅ Network Monitor is now running!")
-        print(f"📊 Dashboard: Start with 'streamlit run dashboard.py'")
-        print(f"💾 Database: {config.DATABASE_PATH}")
+        print(f"📊 Dashboard: Start with 'netmonitor dashboard'")
+        print(f"💾 Database: {self.db.db_path}")
         print(f"⏹️  Stop: Press Ctrl+C\n")
         print("="*60 + "\n")
     
@@ -226,7 +240,7 @@ def print_banner():
     banner = """
     ╔═══════════════════════════════════════════════════════════╗
     ║                                                           ║
-    ║           🌐 Network Monitor for macOS 🌐                ║
+    ║        🌐 Network Monitor for macOS & Linux 🌐           ║
     ║                                                           ║
     ║     Real-time Network Traffic Analysis & Monitoring       ║
     ║                                                           ║
@@ -249,28 +263,23 @@ def check_dependencies():
     except ImportError:
         missing.append('psutil')
     
-    try:
-        import streamlit
-    except ImportError:
-        missing.append('streamlit')
-    
     if missing:
         print("❌ Missing required dependencies:")
         for pkg in missing:
             print(f"   - {pkg}")
-        print("\nInstall with: pip install -r requirements.txt")
+        print("\nInstall with: pip install netmonitor  (or apt install python3-scapy python3-psutil)")
         sys.exit(1)
 
 
-def main():
-    """Main entry point"""
+def main(interface=None):
+    """Run the monitor in the foreground until interrupted."""
     print_banner()
     
     # Check dependencies
     check_dependencies()
     
     # Create and run monitor
-    monitor = NetworkMonitor()
+    monitor = NetworkMonitor(interface=interface)
     
     # Set up signal handler for clean shutdown
     def signal_handler(sig, frame):

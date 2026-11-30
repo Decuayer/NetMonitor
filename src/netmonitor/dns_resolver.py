@@ -6,7 +6,7 @@ Enriches IP addresses with hostnames and categorizes traffic based on domains
 import socket
 from functools import lru_cache
 from typing import Optional, Tuple
-import config
+from . import config
 
 
 class DNSResolver:

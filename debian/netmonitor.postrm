@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+# Captured traffic is user data: keep it on remove, delete it on purge.
+# The system user is kept, as is usual in Debian (its UID may own files).
+if [ "$1" = "purge" ]; then
+    rm -rf /var/lib/netmonitor
+fi
+
+#DEBHELPER#
+
+exit 0

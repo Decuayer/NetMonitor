@@ -45,8 +45,13 @@ Without root, connections of other users' processes may be reported as
 .IR Unknown ,
 because reading their
 .I /proc/<pid>/fd
-requires
-.BR CAP_SYS_PTRACE .
+requires both
+.B CAP_SYS_PTRACE
+and
+.BR CAP_DAC_READ_SEARCH .
+See
+.I /usr/share/doc/netmonitor/README.Debian
+for a drop-in that grants them.
 .SH COMMANDS
 .TP
 .B run

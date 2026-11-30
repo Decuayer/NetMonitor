@@ -294,5 +294,14 @@ Checks performed on this machine (Ubuntu 24.04, arm64):
   56 passed, 3 skipped (dashboard).
 - `apt purge` while the service was running: prerm stopped it;
   `/var/lib/netmonitor` and the unit were removed.
-- **Not done:** an isolated testbed via the autopkgtest tool (lxd/qemu),
-  `uscan`, a signed source upload, trying the CAP_SYS_PTRACE drop-in.
+- `sbuild` in a clean noble arm64 chroot (`sbuild-createchroot`, schroot
+  mode, with noble-updates and noble-security): succeeded, 59 tests passed
+  during the build. lintian `-I --pedantic` on the result: only
+  `P: maintainer-manual-page`.
+- `autopkgtest` with the LXD backend (`autopkgtest/ubuntu/noble/arm64`
+  image), against the sbuild-built `.deb`: `command1` PASS (superficial),
+  `unittests` PASS (56 passed, 3 skipped), `service` PASS (real systemd
+  in a container).
+- Process-attribution drop-in: see *Known limitation* above.
+- **Not done:** `uscan` (needs the `v0.1.0` tag on GitHub), a signed
+  source upload, a build on amd64.

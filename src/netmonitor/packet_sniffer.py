@@ -231,7 +231,7 @@ def test_sniffer():
     import os
     
     # Check for root
-    if not platform_support.is_root():
+    if not platform_support.has_capture_privileges():
         print("ERROR: This script must be run as root")
         print(platform_support.privilege_hint())
         print("Usage: sudo python3 -m netmonitor.packet_sniffer")

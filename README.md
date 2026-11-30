@@ -41,17 +41,47 @@ pip install '.[dashboard]'    # + Streamlit dashboard (streamlit, pandas, numpy)
 pip install '.[test]'         # + pytest
 ```
 
-On Ubuntu/Debian the core dependencies are also available as packages:
+The dashboard is optional: the core package imports and runs without streamlit.
+
+### Ubuntu / Debian package
+
+The `netmonitor` .deb contains the core CLI and a systemd service that
+captures **without root** (it only gets `CAP_NET_RAW`/`CAP_NET_ADMIN`):
 
 ```bash
-sudo apt install python3-scapy python3-psutil
+sudo apt install ./netmonitor_0.1.0-1~ppa1_all.deb
+sudo systemctl enable --now netmonitor      # not started automatically
+sudo usermod -aG netmonitor "$USER"         # to read the captured data (re-login)
+journalctl -u netmonitor -f
 ```
 
-The dashboard is optional: the core package imports and runs without streamlit.
+Choose the interface with `sudo systemctl edit netmonitor`:
+
+```ini
+[Service]
+Environment=NETMONITOR_INTERFACE=wlp2s0
+```
+
+### Dashboard (installed separately)
+
+Streamlit is not in the Ubuntu archive, so the .deb does **not** include the
+dashboard. Install it into its own virtual environment:
+
+```bash
+sudo apt install python3-venv
+python3 -m venv ~/.venvs/netmonitor-dashboard
+~/.venvs/netmonitor-dashboard/bin/pip install \
+    'netmonitor[dashboard] @ git+https://github.com/Decuayer/NetMonitor@v0.1.0'
+~/.venvs/netmonitor-dashboard/bin/netmonitor dashboard \
+    --db /var/lib/netmonitor/network_monitor.db
+```
+
+The venv is independent of the .deb; it only reads the database the service
+writes (you must be in the `netmonitor` group).
 
 ## 🚀 Usage
 
-### Step 1: Start the monitor (needs root)
+### Step 1: Start the monitor (needs root, or use the systemd service above)
 
 ```bash
 sudo netmonitor run            # or just: sudo netmonitor

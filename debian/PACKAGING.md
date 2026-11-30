@@ -252,9 +252,9 @@ to README.Debian.
 ## Building and verifying
 
 ```bash
-# upstream tarball (from the tag, reproducible)
+# upstream tarball (from the tag, reproducible, without debian/)
 git archive --format=tar.gz --prefix=netmonitor-0.1.0/ \
-    -o ../netmonitor_0.1.0.orig.tar.gz v0.1.0
+    -o ../netmonitor_0.1.0.orig.tar.gz v0.1.0 . ':!debian'
 
 dpkg-buildpackage -us -uc        # binary + source, unsigned
 lintian -I --pedantic ../netmonitor_0.1.0-1~ppa1_*.changes
@@ -263,6 +263,10 @@ lintian -I --pedantic ../netmonitor_0.1.0-1~ppa1_*.changes
 debuild -S -sa                   # -sa: include the orig tarball on the first upload
 dput ppa:<user>/<ppa> ../netmonitor_0.1.0-1~ppa1_source.changes
 ```
+
+`':!debian'` excludes the packaging directory: `debian/` is committed to the
+same repository, but the orig tarball should contain upstream sources only
+(with `3.0 (quilt)` a `debian/` inside it would be replaced anyway).
 
 Always upload the **same** orig tarball to Launchpad for a given upstream
 version. Once it has been uploaded, an upload with a different checksum is

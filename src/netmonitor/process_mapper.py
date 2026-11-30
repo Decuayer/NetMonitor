@@ -10,8 +10,8 @@ import subprocess
 from functools import lru_cache
 from typing import Optional, Tuple, Dict
 import re
-import config
-import platform_support
+from . import config
+from . import platform_support
 
 
 class ProcessMapper:

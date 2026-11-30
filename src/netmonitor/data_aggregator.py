@@ -8,7 +8,7 @@ import threading
 from collections import deque, defaultdict
 from typing import Dict, List, Tuple
 import time
-import config
+from . import config
 
 
 class DataAggregator:

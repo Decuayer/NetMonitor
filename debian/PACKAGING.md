@@ -220,7 +220,13 @@ snippets it generates (systemd purge cleanup).
 Policy requires a man page for every program in `/usr/bin` (otherwise
 lintian reports `no-manual-page`). The `.manpages` file tells
 `dh_installman` what to install. Lintian's pedantic `maintainer-manual-page`
-note is a suggestion to send the page upstream; it is harmless.
+tag (`P:`) is deliberately left as is. It only says that the man page is
+maintained in `debian/` rather than shipped by upstream, and suggests
+forwarding it. Here upstream and the packaging live in the same repository
+and the page documents Debian-specific behaviour (the service, the
+missing dashboard), so moving it would gain nothing. Pedantic tags are not
+reported by default and do not block a PPA or archive upload. An override
+would only hide the information, so none is added.
 
 ### `debian/netmonitor.docs`
 Installs `README.md` under `/usr/share/doc/netmonitor/`.

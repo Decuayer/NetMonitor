@@ -7,7 +7,7 @@ import sqlite3
 import threading
 from datetime import datetime
 from typing import List, Dict, Optional, Tuple
-from . import config
+from . import paths
 
 
 class NetworkDatabase:
@@ -16,16 +16,28 @@ class NetworkDatabase:
     Uses SQLite for local persistence with automatic table creation.
     """
     
-    def __init__(self, db_path: str = config.DATABASE_PATH):
+    def __init__(self, db_path: Optional[str] = None, reader: bool = False):
         """
         Initialize database connection and create tables if needed.
         
         Args:
-            db_path: Path to SQLite database file
+            db_path: Path to SQLite database file (default: see netmonitor.paths)
+            reader: Only reading (e.g. the dashboard): fall back to the
+                system database when this user has none of their own
         """
+        if db_path is None:
+            db_path = (paths.reader_database_path() if reader
+                       else paths.default_database_path())
+        paths.ensure_parent_dir(db_path)
         self.db_path = db_path
         self.lock = threading.Lock()
-        self._init_database()
+        try:
+            self._init_database()
+        except sqlite3.OperationalError:
+            # A reader may open a database it cannot write (e.g. root-owned
+            # /var/lib/netmonitor); the schema already exists there.
+            if not reader:
+                raise
     
     def _init_database(self):
         """Create database tables if they don't exist"""

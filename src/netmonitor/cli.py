@@ -6,10 +6,11 @@ needs them, so `netmonitor --help` and `netmonitor info` stay fast.
 """
 
 import argparse
+import os
 import sys
 from typing import List, Optional
 
-from . import __version__, config, platform_support
+from . import __version__, config, paths, platform_support
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
@@ -30,7 +31,10 @@ def _cmd_info(args: argparse.Namespace) -> int:
     print(f"netmonitor {__version__}")
     print(f"platform:   {sys.platform}")
     print(f"interface:  {iface or '(scapy default)'}")
-    print(f"database:   {config.DATABASE_PATH}")
+    print(f"database:   {paths.default_database_path()}")
+    reader = paths.reader_database_path()
+    if reader != paths.default_database_path():
+        print(f"  (reading: {reader})")
     print(f"root:       {'yes' if platform_support.is_root() else 'no'}")
     print(f"lsof:       {'yes' if platform_support.has_lsof() else 'no'}")
     return 0
@@ -46,6 +50,11 @@ def build_parser() -> argparse.ArgumentParser:
     # Options shared by subcommands
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument(
+        "--db", default=argparse.SUPPRESS, metavar="PATH",
+        help=f"SQLite database path (default: ${paths.ENV_DB}, {paths.SYSTEM_DATA_DIR} as root, "
+             "else $XDG_DATA_HOME/netmonitor)",
+    )
+    common.add_argument(
         "-i", "--interface", default=argparse.SUPPRESS,
         help="interface to capture on (default: $NETMONITOR_INTERFACE or the default-route interface)",
     )
@@ -53,7 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
     p_run = sub.add_parser("run", parents=[common], help="capture traffic (needs root); the default")
     p_run.set_defaults(func=_cmd_run)
-    p_dash = sub.add_parser("dashboard", help="start the Streamlit dashboard (optional extra)")
+    p_dash = sub.add_parser("dashboard", parents=[common],
+                            help="start the Streamlit dashboard (optional extra)")
     p_dash.add_argument("--port", type=int, default=config.DASHBOARD_PORT,
                         help=f"port to listen on (default: {config.DASHBOARD_PORT})")
     p_dash.add_argument("--address", default="127.0.0.1",
@@ -64,6 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # Allow `netmonitor -i eth0` with no subcommand
     parser.add_argument("-i", "--interface", help=argparse.SUPPRESS)
+    parser.add_argument("--db", help=argparse.SUPPRESS)
     parser.set_defaults(func=_cmd_run)
     return parser
 
@@ -71,6 +82,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.db:
+        # Via the environment so the dashboard subprocess sees it too
+        os.environ[paths.ENV_DB] = args.db
     return args.func(args)
 
 

@@ -8,3 +8,12 @@ venv/
 .pytest_cache/
 *.db
 *.db-journal
+
+# Debian build artifacts
+.pybuild/
+debian/.debhelper/
+debian/netmonitor/
+debian/files
+debian/*.substvars
+debian/*.debhelper.log
+debian/debhelper-build-stamp

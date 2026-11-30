@@ -260,11 +260,6 @@ def check_dependencies():
     except ImportError:
         missing.append('psutil')
     
-    try:
-        import streamlit
-    except ImportError:
-        missing.append('streamlit')
-    
     if missing:
         print("❌ Missing required dependencies:")
         for pkg in missing:

@@ -19,6 +19,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_dashboard(args: argparse.Namespace) -> int:
+    from . import dashboard
+
+    return dashboard.launch(port=args.port, address=args.address)
+
+
 def _cmd_info(args: argparse.Namespace) -> int:
     iface = args.interface or config.NETWORK_INTERFACE or platform_support.default_interface()
     print(f"netmonitor {__version__}")
@@ -47,6 +53,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
     p_run = sub.add_parser("run", parents=[common], help="capture traffic (needs root); the default")
     p_run.set_defaults(func=_cmd_run)
+    p_dash = sub.add_parser("dashboard", help="start the Streamlit dashboard (optional extra)")
+    p_dash.add_argument("--port", type=int, default=config.DASHBOARD_PORT,
+                        help=f"port to listen on (default: {config.DASHBOARD_PORT})")
+    p_dash.add_argument("--address", default="127.0.0.1",
+                        help="address to bind (default: 127.0.0.1)")
+    p_dash.set_defaults(func=_cmd_dashboard)
     p_info = sub.add_parser("info", parents=[common], help="show detected interface and paths")
     p_info.set_defaults(func=_cmd_info)
 

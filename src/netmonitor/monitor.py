@@ -179,7 +179,7 @@ class NetworkMonitor:
         
         print("\n✅ Network Monitor is now running!")
         print(f"📊 Dashboard: Start with 'netmonitor dashboard'")
-        print(f"💾 Database: {config.DATABASE_PATH}")
+        print(f"💾 Database: {self.db.db_path}")
         print(f"⏹️  Stop: Press Ctrl+C\n")
         print("="*60 + "\n")
     

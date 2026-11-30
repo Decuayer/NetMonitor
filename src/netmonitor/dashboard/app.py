@@ -83,7 +83,7 @@ def main():
     
     # Get data sources
     aggregator = get_aggregator()
-    db = NetworkDatabase()
+    db = NetworkDatabase(reader=True)
     
     # Check if we have live data or need to use database
     stats = aggregator.get_current_stats()

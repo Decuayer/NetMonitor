@@ -3,8 +3,6 @@ Configuration settings for Network Monitor
 Works on macOS and Linux
 """
 
-import os
-
 # Network Interface Settings
 # None = auto-detect the interface carrying the default route.
 # Override with the NETMONITOR_INTERFACE environment variable or --interface.
@@ -13,8 +11,9 @@ import os
 NETWORK_INTERFACE = None
 
 # Database Settings
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATABASE_PATH = os.path.join(BASE_DIR, "network_monitor.db")
+# The database location is resolved at runtime by netmonitor.paths:
+#   $NETMONITOR_DB, else /var/lib/netmonitor/ (root),
+#   else $XDG_DATA_HOME/netmonitor/ (~/.local/share/netmonitor/).
 
 # Packet Capture Settings
 # BPF (Berkeley Packet Filter) for efficient packet filtering

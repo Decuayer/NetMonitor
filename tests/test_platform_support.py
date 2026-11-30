@@ -64,3 +64,28 @@ def test_local_side_unknown_addresses_default_to_outgoing():
     pkt = {"source_ip": "1.1.1.1", "source_port": 1,
            "dest_ip": "2.2.2.2", "dest_port": 2}
     assert ps.local_side(pkt, set()) == (1, "2.2.2.2", 2)
+
+
+STATUS = """Name:\tpython3
+Uid:\t998\t998\t998\t998
+CapInh:\t0000000000003000
+CapPrm:\t0000000000003000
+CapEff:\t0000000000003000
+CapBnd:\t0000000000003000
+CapAmb:\t0000000000003000
+"""
+
+
+def test_parse_cap_eff_ambient_net_caps():
+    mask = ps.parse_cap_eff(STATUS)
+    assert mask & (1 << ps.CAP_NET_RAW)
+    assert mask & (1 << ps.CAP_NET_ADMIN)
+    assert ps.parse_cap_eff("Name:\tx\n") == 0
+
+
+def test_capture_privileges_from_capability(monkeypatch):
+    monkeypatch.setattr(ps, "is_root", lambda: False)
+    monkeypatch.setattr(ps, "effective_capabilities", lambda: 1 << ps.CAP_NET_RAW)
+    assert ps.has_capture_privileges()
+    monkeypatch.setattr(ps, "effective_capabilities", lambda: 1 << ps.CAP_NET_ADMIN)
+    assert not ps.has_capture_privileges()

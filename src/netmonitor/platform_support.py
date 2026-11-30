@@ -148,13 +148,49 @@ def is_root() -> bool:
     return hasattr(os, "geteuid") and os.geteuid() == 0
 
 
+# Linux capability numbers (include/uapi/linux/capability.h)
+CAP_NET_ADMIN = 12
+CAP_NET_RAW = 13
+
+
+def parse_cap_eff(status_text: str) -> int:
+    """Effective capability mask from the contents of /proc/<pid>/status."""
+    for line in status_text.splitlines():
+        if line.startswith("CapEff:"):
+            try:
+                return int(line.split(":", 1)[1].strip(), 16)
+            except ValueError:
+                return 0
+    return 0
+
+
+def effective_capabilities() -> int:
+    """Effective capability mask of this process (0 if unknown/not Linux)."""
+    if not IS_LINUX:
+        return 0
+    try:
+        with open("/proc/self/status") as fh:
+            return parse_cap_eff(fh.read())
+    except OSError:
+        return 0
+
+
+def has_capture_privileges() -> bool:
+    """
+    True if this process may open raw packet sockets: root, or on Linux a
+    non-root process holding CAP_NET_RAW (e.g. the systemd service, which
+    grants it through AmbientCapabilities=).
+    """
+    return is_root() or bool(effective_capabilities() & (1 << CAP_NET_RAW))
+
+
 def privilege_hint() -> str:
     """Platform-specific explanation of why root is needed."""
     if IS_MACOS:
         return ("Packet capture on macOS needs root to open the BPF devices "
                 "(/dev/bpf*).")
     if IS_LINUX:
-        return ("Packet capture on Linux needs root (CAP_NET_RAW/CAP_NET_ADMIN) "
-                "for raw sockets, and root is needed to map connections of "
-                "other users' processes.")
+        return ("Packet capture on Linux needs root or CAP_NET_RAW for raw "
+                "sockets. Mapping other users' connections to processes "
+                "additionally needs root or CAP_SYS_PTRACE.")
     return "Packet capture requires administrator privileges."

@@ -21,8 +21,16 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
 
 def _cmd_dashboard(args: argparse.Namespace) -> int:
-    from . import dashboard
-
+    try:
+        from . import dashboard
+    except ImportError:
+        # Distribution packages (e.g. the Debian package) may leave the
+        # dashboard out because streamlit is not in their archive.
+        print("The dashboard is not included in this installation.", file=sys.stderr)
+        print("Install it separately: see 'Dashboard' in the README "
+              "(/usr/share/doc/netmonitor/README.Debian on Debian/Ubuntu).",
+              file=sys.stderr)
+        return 1
     return dashboard.launch(port=args.port, address=args.address)
 
 
@@ -36,6 +44,7 @@ def _cmd_info(args: argparse.Namespace) -> int:
     if reader != paths.default_database_path():
         print(f"  (reading: {reader})")
     print(f"root:       {'yes' if platform_support.is_root() else 'no'}")
+    print(f"capture:    {'yes' if platform_support.has_capture_privileges() else 'no'}")
     print(f"lsof:       {'yes' if platform_support.has_lsof() else 'no'}")
     return 0
 

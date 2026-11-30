@@ -151,12 +151,15 @@ class NetworkMonitor:
         print("Starting Network Monitor")
         print("="*60)
         
-        # Check for root permissions
-        if not platform_support.is_root():
+        # Check for capture permissions (root, or CAP_NET_RAW on Linux)
+        if not platform_support.has_capture_privileges():
             print("\n❌ ERROR: This application requires root privileges")
             print("Please run with: sudo netmonitor run")
             print("\n" + platform_support.privilege_hint())
             sys.exit(1)
+        if not platform_support.is_root():
+            print("ℹ️  Running without root: processes of other users may "
+                  "show up as 'Unknown'.")
         
         self.is_running = True
         

@@ -1,0 +1,39 @@
+Source: netmonitor
+Section: net
+Priority: optional
+Maintainer: Demir Cücü <demircucu35@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ dh-sequence-installsysusers,
+ dh-sequence-python3,
+ pybuild-plugin-pyproject,
+ python3-all,
+ python3-setuptools,
+ python3-psutil <!nocheck>,
+ python3-pytest <!nocheck>,
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Decuayer/NetMonitor
+Vcs-Browser: https://github.com/Decuayer/NetMonitor
+Vcs-Git: https://github.com/Decuayer/NetMonitor.git
+
+Package: netmonitor
+Architecture: all
+Depends:
+ ${misc:Depends},
+ ${python3:Depends},
+Recommends:
+ tcpdump,
+Suggests:
+ lsof,
+Description: per-application network traffic monitor
+ netmonitor captures TCP and UDP traffic with scapy, attributes each
+ packet to the local process that owns the connection, resolves remote
+ addresses to host names, sorts them into categories (streaming,
+ social media, development, ...) and stores everything in an SQLite
+ database.
+ .
+ This package contains the command-line tool and a systemd service that
+ captures without root, using only the CAP_NET_RAW and CAP_NET_ADMIN
+ capabilities. The optional Streamlit dashboard is not packaged because
+ Streamlit is not available in the archive; see README.Debian.

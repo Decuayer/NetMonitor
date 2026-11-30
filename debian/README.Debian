@@ -1,0 +1,85 @@
+netmonitor for Debian/Ubuntu
+============================
+
+Running the service
+-------------------
+
+The package installs netmonitor.service but does not enable or start it:
+a packet capture daemon should only run when an administrator asks for it.
+
+    sudo systemctl enable --now netmonitor
+    journalctl -u netmonitor -f
+
+The service runs as the unprivileged system user "netmonitor" and receives
+only two capabilities through AmbientCapabilities=:
+
+  CAP_NET_RAW    open raw AF_PACKET sockets (the capture itself)
+  CAP_NET_ADMIN  put the interface into promiscuous mode
+
+It captures on the interface carrying the default route. To choose another:
+
+    sudo systemctl edit netmonitor
+
+    [Service]
+    Environment=NETMONITOR_INTERFACE=wlp2s0
+
+Data is stored in /var/lib/netmonitor/network_monitor.db (directory 0750,
+file 0640, group netmonitor). To read it as a normal user:
+
+    sudo usermod -aG netmonitor "$USER"     # then log in again
+
+"apt purge netmonitor" deletes /var/lib/netmonitor; "apt remove" keeps it.
+
+Do not run "sudo netmonitor run" while the service is in use: as root it
+writes to the same database and can leave it owned by root, which the
+service then cannot write to. Use "--db" for ad-hoc captures as root.
+
+
+Process attribution without root
+--------------------------------
+
+To map a packet to a process, netmonitor reads /proc/<pid>/fd of every
+process. The kernel only allows that for one's own processes unless the
+caller has CAP_SYS_PTRACE. The service therefore attributes traffic of
+other users' processes as "Unknown" by default.
+
+CAP_SYS_PTRACE is not granted by default because it is a much broader
+privilege (it allows reading the memory of other processes). If you accept
+that trade-off:
+
+    sudo systemctl edit netmonitor
+
+    [Service]
+    AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_PTRACE
+    CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_PTRACE
+
+
+Why the dashboard is not packaged
+---------------------------------
+
+Upstream ships an optional Streamlit web dashboard (Python module
+netmonitor.dashboard). It is removed from this package because:
+
+  * streamlit is not in the Ubuntu archive. A Debian package may only
+    depend on packages that apt can install, so the dashboard could never
+    work when installed from this package.
+  * Packaging streamlit ourselves would mean packaging and maintaining it
+    and its JavaScript frontend together with a large dependency tree,
+    which is out of proportion for an optional viewer.
+  * Shipping code that cannot be imported would only produce errors; the
+    core CLI is fully usable without it ("netmonitor dashboard" prints
+    where to get it).
+
+To use the dashboard, install it in a separate virtual environment. It
+only reads the database written by the service:
+
+    sudo apt install python3-venv
+    python3 -m venv ~/.venvs/netmonitor-dashboard
+    ~/.venvs/netmonitor-dashboard/bin/pip install \
+        'netmonitor[dashboard] @ git+https://github.com/Decuayer/NetMonitor@v0.1.0'
+    ~/.venvs/netmonitor-dashboard/bin/netmonitor dashboard \
+        --db /var/lib/netmonitor/network_monitor.db
+
+The dashboard listens on http://127.0.0.1:8501 only.
+
+ -- Demir Cücü <demircucu35@gmail.com>  Mon, 30 Nov 2026 19:55:00 +0300

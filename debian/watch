@@ -1,0 +1,7 @@
+version=4
+# Upstream releases are git tags named vX.Y.Z on GitHub; query the API
+# because the HTML tags page is rendered with JavaScript.
+opts="searchmode=plain, \
+      filenamemangle=s%.*/v?@ANY_VERSION@%@PACKAGE@-$1.tar.gz%" \
+  https://api.github.com/repos/Decuayer/NetMonitor/tags?per_page=100 \
+  https://api.github.com/repos/Decuayer/NetMonitor/tarball/refs/tags/v?@ANY_VERSION@

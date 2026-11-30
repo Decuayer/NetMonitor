@@ -192,5 +192,6 @@ def privilege_hint() -> str:
     if IS_LINUX:
         return ("Packet capture on Linux needs root or CAP_NET_RAW for raw "
                 "sockets. Mapping other users' connections to processes "
-                "additionally needs root or CAP_SYS_PTRACE.")
+                "additionally needs root or both CAP_SYS_PTRACE and "
+                "CAP_DAC_READ_SEARCH.")
     return "Packet capture requires administrator privileges."

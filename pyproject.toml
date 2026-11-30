@@ -24,6 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+dashboard = ["streamlit>=1.30.0", "pandas>=2.0.0", "numpy"]
 test = ["pytest"]
 
 [project.scripts]

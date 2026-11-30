@@ -1,20 +1,20 @@
-# 🌐 Network Monitor for macOS
+# 🌐 Network Monitor for Linux & macOS
 
-A comprehensive network monitoring and analysis tool for macOS, similar to GlassWire or Little Snitch. Monitor real-time network traffic, identify bandwidth-consuming applications, and visualize your network activity with an elegant dashboard.
+A comprehensive network monitoring and analysis tool for Linux and macOS, similar to GlassWire or Little Snitch. Monitor real-time network traffic, identify bandwidth-consuming applications, and visualize your network activity with an elegant dashboard.
 
-![Network Monitor](https://img.shields.io/badge/Platform-macOS-blue)
+![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS-blue)
 ![Python](https://img.shields.io/badge/Python-3.8%2B-green)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
 ## ✨ Features
 
-- 🔍 **Real-time Packet Capture**: Monitor all TCP/UDP traffic on your macOS system
+- 🔍 **Real-time Packet Capture**: Monitor all TCP/UDP traffic on your system
 - 📊 **Application Tracking**: Identify which apps are consuming bandwidth
 - 🌐 **DNS Resolution**: Automatically resolve IP addresses to hostnames
 - 🏷️ **Smart Categorization**: Categorize traffic (Streaming, Social Media, Development, etc.)
 - 💾 **SQLite Database**: Store historical data for analysis
 - 📈 **Live Dashboard**: Beautiful real-time web dashboard using Streamlit
-- 🎯 **macOS Optimized**: Specifically designed for macOS networking stack
+- 🐧 **Linux & macOS**: Auto-detects the active interface on both platforms
 
 ## 🖼️ Screenshots
 
@@ -27,84 +27,58 @@ The dashboard provides real-time insights into your network activity:
 
 ## 🔧 Requirements
 
-- **Operating System**: macOS (tested on macOS 10.15+)
+- **Operating System**: Linux (targets Ubuntu 24.04) or macOS 10.15+
 - **Python**: 3.8 or higher
-- **Permissions**: sudo/root access (required for packet capture)
+- **Permissions**: root (required for packet capture)
+- **Optional**: `tcpdump`/libpcap on Linux for kernel-side BPF filtering,
+  `lsof` as a fallback for process lookup
 
 ## 📦 Installation
 
-### 1. Clone or navigate to the project directory
-
 ```bash
-cd /NetMonitor
+pip install .                 # core: capture + SQLite storage (scapy, psutil)
+pip install '.[dashboard]'    # + Streamlit dashboard (streamlit, pandas, numpy)
+pip install '.[test]'         # + pytest
 ```
 
-### 2. Install Python dependencies
+On Ubuntu/Debian the core dependencies are also available as packages:
 
 ```bash
-pip install -r requirements.txt
+sudo apt install python3-scapy python3-psutil
 ```
 
-Or install manually:
-
-```bash
-pip install scapy>=2.5.0 psutil>=5.9.0 streamlit>=1.30.0 pandas>=2.0.0
-```
-
-### 3. Verify installation
-
-```bash
-python -c "import scapy, psutil, streamlit; print('All dependencies installed!')"
-```
+The dashboard is optional: the core package imports and runs without streamlit.
 
 ## 🚀 Usage
 
-### Step 1: Start the Network Monitor (Backend)
-
-The monitor must run with **sudo** privileges to capture packets:
+### Step 1: Start the monitor (needs root)
 
 ```bash
-sudo python monitor.py
+sudo netmonitor run            # or just: sudo netmonitor
+sudo netmonitor run -i wlp2s0  # pick an interface explicitly
 ```
 
-You should see output like:
-
-```
-╔═══════════════════════════════════════════════════════════╗
-║                                                           ║
-║           🌐 Network Monitor for macOS 🌐                ║
-║                                                           ║
-║     Real-time Network Traffic Analysis & Monitoring       ║
-║                                                           ║
-╚═══════════════════════════════════════════════════════════╝
-
-✅ Network Monitor is now running!
-📊 Dashboard: Start with 'streamlit run dashboard.py'
-💾 Database: /path/to/network_monitor.db
-⏹️  Stop: Press Ctrl+C
-```
-
-### Step 2: Start the Dashboard (Frontend)
-
-In a **separate terminal** (no sudo required):
+### Step 2: Start the dashboard (no root needed)
 
 ```bash
-streamlit run dashboard.py
+netmonitor dashboard           # http://127.0.0.1:8501
+netmonitor dashboard --port 9000 --address 0.0.0.0
 ```
 
-The dashboard will open in your browser at `http://localhost:8501`
+### Other commands
 
-### Step 3: Monitor Your Network
+```bash
+netmonitor info      # detected interface, database path, lsof availability
+netmonitor --help
+```
 
-- Generate some network activity (browse websites, stream videos, etc.)
-- Watch the dashboard update in real-time
-- Explore bandwidth usage by application and category
+`python3 -m netmonitor` works the same way without the console script.
 
 ## 🏗️ Architecture
 
 ```
 ┌─────────────────┐
-│ Packet Sniffer  │  ← Captures packets using scapy (en0 interface)
+│ Packet Sniffer  │  ← Captures packets using scapy (auto-detected interface)
 └────────┬────────┘
          │
          ▼
@@ -130,56 +104,62 @@ The dashboard will open in your browser at `http://localhost:8501`
 
 ```
 NetMonitor/
-├── monitor.py           # Main application entry point
-├── packet_sniffer.py    # Packet capture using scapy
-├── process_mapper.py    # Maps ports to applications (psutil/lsof)
-├── dns_resolver.py      # DNS resolution and categorization
-├── database.py          # SQLite database operations
-├── data_aggregator.py   # Real-time data aggregation
-├── dashboard.py         # Streamlit web dashboard
-├── config.py            # Configuration settings
-├── requirements.txt     # Python dependencies
-└── network_monitor.db   # SQLite database (created on first run)
+├── pyproject.toml
+├── src/netmonitor/
+│   ├── cli.py               # `netmonitor` entry point
+│   ├── monitor.py           # Capture/processing orchestration
+│   ├── packet_sniffer.py    # Packet capture using scapy
+│   ├── process_mapper.py    # Maps ports to applications (psutil/lsof)
+│   ├── platform_support.py  # Linux/macOS differences (interface, lsof, ...)
+│   ├── dns_resolver.py      # DNS resolution and categorization
+│   ├── database.py          # SQLite database operations
+│   ├── paths.py             # Database location
+│   ├── data_aggregator.py   # Real-time data aggregation
+│   ├── formatting.py        # Shared display helpers
+│   ├── config.py            # Configuration settings
+│   └── dashboard/           # Optional Streamlit dashboard
+│       ├── __init__.py      #   launcher (does not import streamlit)
+│       └── app.py           #   Streamlit app
+└── tests/                   # pytest unit tests (no network/root needed)
 ```
 
 ## ⚙️ Configuration
 
-Edit `config.py` to customize settings:
+| Setting | How to change |
+|---|---|
+| Interface | `-i/--interface`, `$NETMONITOR_INTERFACE`, or `NETWORK_INTERFACE` in `config.py`; default is the interface of the default route |
+| Database | `--db PATH` or `$NETMONITOR_DB` |
+| Categories, filter, cache sizes | `src/netmonitor/config.py` |
 
-```python
-# Network interface (check with: ifconfig)
-NETWORK_INTERFACE = "en0"  # WiFi/Ethernet on macOS
+### Database location
 
-# Dashboard refresh rate
-DASHBOARD_REFRESH_RATE = 2  # seconds
+| Running as | Path |
+|---|---|
+| root | `/var/lib/netmonitor/network_monitor.db` |
+| regular user | `$XDG_DATA_HOME/netmonitor/network_monitor.db` (default `~/.local/share/netmonitor/`) |
 
-# Packet capture filter
-PACKET_FILTER = "tcp or udp"  # BPF filter syntax
-
-# Database path
-DATABASE_PATH = "network_monitor.db"
-```
+A regular user who has no database of their own (e.g. running only the
+dashboard) reads the system database written by `sudo netmonitor run`.
 
 ### Finding Your Network Interface
 
 ```bash
-ifconfig | grep "^[a-z]" | cut -d: -f1
+netmonitor info      # shows the auto-detected interface
+ip -br link          # Linux: eth0, enp3s0, wlp2s0, lo ...
+ifconfig             # macOS: en0, en1, lo0 ...
 ```
-
-Common macOS interfaces:
-- `en0`: Primary WiFi/Ethernet
-- `en1`: Secondary network adapter
-- `lo0`: Loopback (localhost)
 
 ## 🔍 How It Works
 
 ### 1. Packet Capture
-The `PacketSniffer` uses **scapy** to capture network packets at the interface level. On macOS, this requires sudo permissions to access the BPF (Berkeley Packet Filter).
+The `PacketSniffer` uses **scapy** to capture network packets at the interface level. This needs root: on macOS to open the BPF devices, on Linux for raw (AF_PACKET) sockets. On Linux scapy compiles the `tcp or udp` filter with tcpdump/libpcap; if neither is installed, capture continues unfiltered and non-TCP/UDP packets are dropped in Python.
 
 ### 2. Process Mapping
 The `ProcessMapper` uses **psutil** and **lsof** to map network connections to specific processes:
-- `psutil.net_connections()`: Gets active connections with PIDs
-- `lsof -i :PORT`: Fallback for reliable port-to-process mapping
+- `psutil.net_connections()`: Gets active connections with PIDs (reads `/proc` on Linux)
+- `lsof -i :PORT`: Fallback when `lsof` is installed
+
+The local end of each packet (source for outgoing, destination for incoming) is used for the lookup.
 
 ### 3. DNS Resolution
 The `DNSResolver` performs reverse DNS lookups to convert IP addresses to hostnames and categorizes traffic based on domain keywords.
@@ -195,36 +175,25 @@ The **Streamlit** dashboard reads from both the in-memory aggregator (for live s
 ### Permission Denied Error
 
 ```
-ERROR: Packet capture requires sudo permissions on macOS
+ERROR: Packet capture requires root privileges
 ```
 
-**Solution**: Run with sudo:
-```bash
-sudo python monitor.py
-```
+**Solution**: `sudo netmonitor run`
 
 ### Interface Not Found
 
-```
-ERROR: Interface 'en0' not found
-```
-
-**Solution**: Check your network interface:
-```bash
-ifconfig
-# Update config.py with the correct interface name
-```
+**Solution**: check `netmonitor info` and `ip -br link` / `ifconfig`, then pass `-i <iface>`.
 
 ### No Packets Captured
 
 1. **Check if monitor is running with sudo**
-2. **Verify interface is active**: `ifconfig en0`
+2. **Verify interface is active**: `ip -br addr` (Linux) / `ifconfig en0` (macOS)
 3. **Generate network traffic**: Open a browser, stream a video
-4. **Check firewall settings**: System Preferences → Security & Privacy → Firewall
+4. **Check firewall settings** (macOS: System Settings → Network → Firewall)
 
 ### Dashboard Not Updating
 
-1. **Ensure monitor.py is running**
+1. **Ensure `sudo netmonitor run` is running**
 2. **Check that packets are being captured** (watch terminal output)
 3. **Refresh browser page**
 4. **Verify dashboard refresh rate** in sidebar settings
@@ -232,11 +201,8 @@ ifconfig
 ### Missing Dependencies
 
 ```bash
-# Install all dependencies
-pip install -r requirements.txt
-
-# Or install individually
-pip install scapy psutil streamlit pandas
+pip install .                # core
+pip install '.[dashboard]'   # dashboard
 ```
 
 ## 🔒 Security & Privacy
@@ -258,7 +224,7 @@ pip install scapy psutil streamlit pandas
 
 ### Custom Categories
 
-Edit `config.py` to add custom category keywords:
+Edit `src/netmonitor/config.py` to add custom category keywords:
 
 ```python
 CATEGORY_KEYWORDS = {
@@ -273,7 +239,7 @@ CATEGORY_KEYWORDS = {
 Access the SQLite database directly:
 
 ```bash
-sqlite3 network_monitor.db
+sqlite3 ~/.local/share/netmonitor/network_monitor.db   # or /var/lib/netmonitor/...
 
 # Example queries
 SELECT app_name, SUM(packet_size) as total FROM connections GROUP BY app_name;
@@ -284,12 +250,14 @@ SELECT category, COUNT(*) FROM connections GROUP BY category;
 
 ```bash
 # Export to CSV
-sqlite3 -header -csv network_monitor.db "SELECT * FROM connections;" > export.csv
+sqlite3 -header -csv /var/lib/netmonitor/network_monitor.db "SELECT * FROM connections;" > export.csv
 ```
 
 ## 📝 Known Limitations
 
-- **macOS Only**: Designed specifically for macOS (uses BPF, lsof)
+- **Linux & macOS only**: Windows is not supported
+- **IPv4 only**: IPv6 packets are not captured yet
+- **Live dashboard stats**: the dashboard runs in its own process, so it shows database data rather than the monitor's in-memory statistics
 - **Requires sudo**: Cannot run without elevated privileges
 - **TCP/UDP Only**: Other protocols (ICMP, etc.) are not captured
 - **DNS Caching**: Some DNS lookups may be cached, affecting categorization
@@ -302,7 +270,7 @@ Contributions are welcome! Areas for improvement:
 - Enhanced traffic categorization
 - Export/reporting features
 - Performance optimizations
-- Cross-platform support
+- Windows support
 
 ## 📄 License
 
@@ -313,7 +281,6 @@ MIT License - See LICENSE file for details
 - **scapy**: Powerful packet manipulation library
 - **psutil**: Cross-platform process and system utilities
 - **Streamlit**: Beautiful web app framework
-- **macOS**: BPF packet capture interface
 
 ## 📞 Support
 
@@ -321,10 +288,17 @@ If you encounter issues:
 1. Check the troubleshooting section above
 2. Verify you're running with sudo
 3. Ensure all dependencies are installed
-4. Check that your network interface is correct
+4. Check `netmonitor info` for the detected interface and database path
+
+## 🧪 Development
+
+```bash
+pip install -e '.[test]'
+pytest
+```
 
 ---
 
-**Made with ❤️ for macOS network monitoring**
+**Made with ❤️ for network monitoring**
 
 🌐 Happy Monitoring! 🌐

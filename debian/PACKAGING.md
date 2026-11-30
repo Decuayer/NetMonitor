@@ -176,13 +176,27 @@ dashboard tests are skipped with `importorskip`.
   extra conffile to the package.
 
 **Known limitation:** mapping a packet to a process requires reading
-`/proc/<pid>/fd`. The kernel only allows this for other users' processes
-with `CAP_SYS_PTRACE`. As a result the service records most traffic as
-"Unknown" by default; that is also what happened in testing.
-CAP_SYS_PTRACE was not granted because it is a very broad capability that
-also allows reading other processes' memory. README.Debian contains a
-drop-in for administrators who want it. **Whether that drop-in actually
-works has not been tested.**
+`/proc/<pid>/fd`. For other users' processes the kernel needs **two**
+capabilities: `CAP_DAC_READ_SEARCH` to get past the directory's 0500
+permissions (DAC check in `proc_fd_permission`) and `CAP_SYS_PTRACE` for
+the ptrace access check on the fd links. As a result the service records
+almost all traffic as "Unknown" by default, root's included. Neither
+capability is granted: `CAP_SYS_PTRACE` allows reading other processes'
+memory and `CAP_DAC_READ_SEARCH` allows reading any file. README.Debian
+contains a drop-in for administrators who accept that.
+
+The drop-in was tested in an LXD container (noble, arm64), with curl
+traffic from root and from a separate unprivileged user:
+
+| Service capabilities | CapEff | Packets mapped to a process |
+|---|---|---|
+| default (`NET_RAW`, `NET_ADMIN`) | `0x3000` | 0 of 3960 (all "Unknown") |
+| + `CAP_SYS_PTRACE` | `0x83000` | 0 of 4020 (all "Unknown") |
+| + `CAP_SYS_PTRACE` + `CAP_DAC_READ_SEARCH` | `0x83004` | 3797 of 3850 (98.6%; curl of both users) |
+
+The first version of the drop-in granted only `CAP_SYS_PTRACE` and did not
+work; this test found that. The same lookup run directly with
+`setpriv` and each capability alone confirmed that both are required.
 
 ### `debian/netmonitor.sysusers`
 ```

@@ -39,19 +39,28 @@ Process attribution without root
 --------------------------------
 
 To map a packet to a process, netmonitor reads /proc/<pid>/fd of every
-process. The kernel only allows that for one's own processes unless the
-caller has CAP_SYS_PTRACE. The service therefore attributes traffic of
-other users' processes as "Unknown" by default.
+process. For processes of other users the kernel requires two
+capabilities:
 
-CAP_SYS_PTRACE is not granted by default because it is a much broader
-privilege (it allows reading the memory of other processes). If you accept
+  * CAP_DAC_READ_SEARCH, because /proc/<pid>/fd is mode 0500 and owned by
+    the process's user;
+  * CAP_SYS_PTRACE, for the ptrace access check on the fd links.
+
+Neither is enough on its own. Without them the service attributes almost
+all traffic (including root's) as "Unknown".
+
+They are not granted by default because they are much broader privileges:
+CAP_SYS_PTRACE allows reading the memory of other processes and
+CAP_DAC_READ_SEARCH allows reading any file on the system. If you accept
 that trade-off:
 
     sudo systemctl edit netmonitor
 
     [Service]
-    AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_PTRACE
-    CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_PTRACE
+    AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+    CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+
+    sudo systemctl restart netmonitor
 
 
 Why the dashboard is not packaged

@@ -1,6 +1,6 @@
 """
 Packet Sniffer Module
-Captures network packets on macOS using scapy
+Captures network packets on macOS and Linux using scapy
 Designed to run in a separate thread with queue-based communication
 """
 
@@ -9,6 +9,7 @@ import threading
 import queue
 from typing import Callable, Optional
 import config
+import platform_support
 import time
 
 
@@ -16,19 +17,20 @@ class PacketSniffer:
     """
     Network packet sniffer using scapy.
     Captures TCP and UDP packets on specified network interface.
-    Optimized for macOS (en0 interface).
     """
     
-    def __init__(self, interface: str = config.NETWORK_INTERFACE, 
+    def __init__(self, interface: Optional[str] = None,
                  packet_callback: Optional[Callable] = None):
         """
         Initialize packet sniffer.
         
         Args:
-            interface: Network interface to monitor (default: en0 on macOS)
+            interface: Network interface to monitor. Defaults to
+                config.NETWORK_INTERFACE, then the default-route interface.
             packet_callback: Optional callback function to handle each packet
         """
-        self.interface = interface
+        self.interface = (interface or config.NETWORK_INTERFACE
+                          or platform_support.default_interface())
         self.packet_callback = packet_callback
         self.packet_queue = queue.Queue(maxsize=config.SNIFFER_QUEUE_SIZE)
         self.is_running = False
@@ -105,31 +107,43 @@ class PacketSniffer:
         Worker function that runs in separate thread.
         Starts scapy packet sniffing.
         """
+        # BPF filter: only capture TCP and UDP packets
+        # prn: callback function for each packet
+        # store: don't store packets in memory (we process on-the-fly)
+        # iface: network interface to monitor (None = scapy default)
+        kwargs = dict(
+            prn=self._packet_handler,
+            store=False,
+            iface=self.interface,
+            stop_filter=lambda x: not self.is_running,
+        )
         try:
-            # Start packet capture
-            # BPF filter: only capture TCP and UDP packets
-            # prn: callback function for each packet
-            # store: don't store packets in memory (we process on-the-fly)
-            # iface: network interface to monitor
-            sniff(
-                filter=config.PACKET_FILTER,
-                prn=self._packet_handler,
-                store=False,
-                iface=self.interface,
-                stop_filter=lambda x: not self.is_running
-            )
+            try:
+                sniff(filter=config.PACKET_FILTER, **kwargs)
+            except PermissionError:
+                raise
+            except Exception as e:
+                # On Linux scapy compiles BPF filters with tcpdump/libpcap.
+                # Without them, capture unfiltered; _packet_handler already
+                # drops non-TCP/UDP traffic.
+                if "filter" not in str(e).lower() or not self.is_running:
+                    raise
+                print(f"WARNING: BPF filter unavailable ({e}); "
+                      "capturing unfiltered. Install tcpdump for kernel-side filtering.")
+                sniff(**kwargs)
         except PermissionError:
-            print("ERROR: Packet capture requires sudo permissions on macOS")
-            print("Please run with: sudo python monitor.py")
+            print("ERROR: Packet capture requires root privileges")
+            print(platform_support.privilege_hint())
+            print("Please run with: sudo netmonitor")
             self.is_running = False
         except Exception as e:
-            print(f"ERROR: Packet sniffer failed: {e}")
+            print(f"ERROR: Packet sniffer failed on interface {self.interface!r}: {e}")
             self.is_running = False
     
     def start(self):
         """
         Start packet capture in background thread.
-        NOTE: Requires sudo permissions on macOS!
+        NOTE: Requires root on macOS and Linux!
         """
         if self.is_running:
             print("Sniffer is already running")
@@ -216,9 +230,10 @@ def test_sniffer():
     import sys
     import os
     
-    # Check for sudo
-    if os.geteuid() != 0:
-        print("ERROR: This script must be run with sudo on macOS")
+    # Check for root
+    if not platform_support.is_root():
+        print("ERROR: This script must be run as root")
+        print(platform_support.privilege_hint())
         print("Usage: sudo python packet_sniffer.py")
         sys.exit(1)
     

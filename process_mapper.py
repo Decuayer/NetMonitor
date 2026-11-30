@@ -1,7 +1,8 @@
 """
 Process Mapper for Network Monitor
-Maps network connections to specific applications/processes on macOS
-Uses psutil primarily with lsof fallback for comprehensive coverage
+Maps network connections to specific applications/processes.
+Uses psutil primarily (all platforms) with an lsof fallback when lsof is
+installed (always on macOS, optional on Linux).
 """
 
 import psutil
@@ -10,12 +11,13 @@ from functools import lru_cache
 from typing import Optional, Tuple, Dict
 import re
 import config
+import platform_support
 
 
 class ProcessMapper:
     """
     Maps network connections (ports/IPs) to process IDs and application names.
-    Optimized for macOS using psutil and lsof.
+    Uses psutil (reads /proc on Linux, libproc on macOS) and lsof as fallback.
     """
     
     def __init__(self):
@@ -23,11 +25,13 @@ class ProcessMapper:
         self.connection_cache = {}
         self._refresh_counter = 0
         self._refresh_interval = 10  # Refresh cache every N lookups
+        self._use_lsof = platform_support.has_lsof()
     
     def _refresh_connections(self) -> Dict:
         """
         Refresh the connection-to-process mapping cache.
-        Uses psutil.net_connections() which requires sudo on macOS.
+        psutil.net_connections() needs root on macOS; on Linux it works
+        unprivileged but only sees the current user's processes.
         
         Returns:
             Dictionary mapping (local_port, remote_ip, remote_port) -> (pid, process_name)
@@ -35,7 +39,7 @@ class ProcessMapper:
         connections = {}
         
         try:
-            # Get all network connections (requires sudo on macOS)
+            # Get all network connections (root needed for full coverage)
             net_connections = psutil.net_connections(kind='inet')
             
             for conn in net_connections:
@@ -102,12 +106,14 @@ class ProcessMapper:
                 return pid, name
         
         # If psutil cache didn't work, try lsof as fallback
-        return self._find_process_with_lsof(local_port)
+        if self._use_lsof:
+            return self._find_process_with_lsof(local_port)
+        return None, None
     
     def _find_process_with_lsof(self, port: int) -> Tuple[Optional[int], Optional[str]]:
         """
-        Fallback method using lsof command (macOS-specific).
-        lsof is more reliable on macOS for finding process-to-port mappings.
+        Fallback method using the lsof command.
+        Always present on macOS; on Linux only if the lsof package is installed.
         
         Args:
             port: Port number to search for
@@ -125,24 +131,11 @@ class ProcessMapper:
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=2)
             
             if result.returncode == 0 and result.stdout:
-                # Parse lsof output
-                lines = result.stdout.strip().split('\n')
-                pid = None
-                process_name = None
-                
-                for line in lines:
-                    if line.startswith('p'):
-                        # Process ID line
-                        pid = int(line[1:])
-                    elif line.startswith('c'):
-                        # Command name line
-                        process_name = line[1:]
-                        break
-                
+                pid, process_name = platform_support.parse_lsof_output(result.stdout)
                 if pid and process_name:
                     return pid, process_name
         
-        except (subprocess.TimeoutExpired, subprocess.SubprocessError, ValueError):
+        except (OSError, subprocess.SubprocessError, ValueError):
             pass
         
         return None, None
@@ -178,7 +171,8 @@ class ProcessMapper:
         if not process_name:
             return "Unknown"
         
-        # Common macOS process name mappings
+        # Common process name mappings (macOS names, then Linux names).
+        # Order matters for the partial-match pass below.
         name_mappings = {
             'Google Chrome': 'Chrome',
             'Google Chrome Helper': 'Chrome',
@@ -201,6 +195,20 @@ class ProcessMapper:
             'Microsoft Teams': 'Teams',
             'Dropbox': 'Dropbox',
             'OneDrive': 'OneDrive',
+            # Linux process names (often lowercase / truncated comm names)
+            'chrome': 'Chrome',
+            'chromium': 'Chromium',
+            'firefox-bin': 'Firefox',
+            'Isolated Web Co': 'Firefox',
+            'slack': 'Slack',
+            'discord': 'Discord',
+            'spotify': 'Spotify',
+            'zoom': 'Zoom',
+            'teams-for-linux': 'Teams',
+            'thunderbird': 'Thunderbird',
+            'snapd': 'Snap',
+            'systemd-resolve': 'systemd-resolved',
+            'NetworkManager': 'NetworkManager',
         }
         
         # Check for exact match

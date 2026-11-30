@@ -1,19 +1,16 @@
 """
 Configuration settings for Network Monitor
-macOS-optimized settings for packet capture and monitoring
+Works on macOS and Linux
 """
 
 import os
 
 # Network Interface Settings
-# macOS uses 'en0' for primary WiFi/Ethernet interface
-# You can check your interfaces using: ifconfig or networksetup -listallhardwareports
-NETWORK_INTERFACE = "en0"
-
-# Alternative interfaces you might need:
-# - en1: Secondary network interface (if available)
-# - lo0: Loopback interface (localhost traffic)
-# - awdl0: Apple Wireless Direct Link (AirDrop, etc.)
+# None = auto-detect the interface carrying the default route.
+# Override with the NETMONITOR_INTERFACE environment variable or --interface.
+#   macOS: en0 (WiFi/Ethernet), en1, lo0, awdl0 ...  (list: ifconfig)
+#   Linux: eth0, enp3s0, wlp2s0, lo ...              (list: ip -br link)
+NETWORK_INTERFACE = None
 
 # Database Settings
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -46,8 +43,8 @@ BANDWIDTH_WINDOW = 5  # seconds - rolling window for rate calculation
 SNIFFER_QUEUE_SIZE = 1000  # Maximum queue size for packet processing
 BATCH_INSERT_SIZE = 10  # Number of records to batch before database insert
 
-# macOS Specific Settings
-REQUIRES_SUDO = True  # Packet capture requires root privileges on macOS
+# Packet capture requires root on both macOS (BPF) and Linux (raw sockets)
+REQUIRES_SUDO = True
 
 # DNS Resolution
 DNS_TIMEOUT = 2  # seconds - timeout for reverse DNS lookup

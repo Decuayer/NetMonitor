@@ -1,7 +1,7 @@
 """
 Network Monitor - Main Application
 Orchestrates packet capture, processing, and dashboard
-Requires sudo permissions on macOS
+Requires root on macOS and Linux
 """
 
 import sys
@@ -18,6 +18,7 @@ from dns_resolver import get_resolver
 from database import NetworkDatabase
 from data_aggregator import get_aggregator
 import config
+import platform_support
 
 
 class NetworkMonitor:
@@ -37,6 +38,9 @@ class NetworkMonitor:
         self.mapper = get_mapper()
         self.resolver = get_resolver()
         self.aggregator = get_aggregator()
+        
+        # Addresses of this host, used to tell incoming from outgoing packets
+        self.local_ips = platform_support.local_addresses()
         
         # Batch processing
         self.batch_buffer = []
@@ -98,10 +102,10 @@ class NetworkMonitor:
         """
         enriched = packet_data.copy()
         
-        # Find process using this connection
-        local_port = packet_data.get('source_port')
-        remote_ip = packet_data.get('dest_ip')
-        remote_port = packet_data.get('dest_port')
+        # Find process using this connection (local end may be src or dst)
+        local_port, remote_ip, remote_port = platform_support.local_side(
+            packet_data, self.local_ips
+        )
         
         if local_port:
             pid, process_name = self.mapper.find_process_by_port(
@@ -116,11 +120,13 @@ class NetworkMonitor:
             else:
                 enriched['app_name'] = 'Unknown'
                 enriched['pid'] = None
+        else:
+            enriched['app_name'] = 'Unknown'
+            enriched['pid'] = None
         
-        # Resolve destination IP to hostname
-        dest_ip = packet_data.get('dest_ip')
-        if dest_ip and not self.resolver.is_local_ip(dest_ip):
-            hostname, category = self.resolver.resolve_and_categorize(dest_ip)
+        # Resolve the remote IP to a hostname (stored as dest_hostname)
+        if remote_ip and not self.resolver.is_local_ip(remote_ip):
+            hostname, category = self.resolver.resolve_and_categorize(remote_ip)
             enriched['dest_hostname'] = hostname
             enriched['category'] = category
         else:
@@ -139,19 +145,18 @@ class NetworkMonitor:
         print("Starting Network Monitor")
         print("="*60)
         
-        # Check for sudo permissions
-        if os.geteuid() != 0:
-            print("\n❌ ERROR: This application requires sudo permissions on macOS")
+        # Check for root permissions
+        if not platform_support.is_root():
+            print("\n❌ ERROR: This application requires root privileges")
             print("Please run with: sudo python monitor.py")
-            print("\nPacket capture on macOS requires root privileges to access")
-            print("the Berkeley Packet Filter (BPF) interface.")
+            print("\n" + platform_support.privilege_hint())
             sys.exit(1)
         
         self.is_running = True
         
         # Start packet sniffer
-        print(f"\n🔍 Starting packet sniffer on interface: {config.NETWORK_INTERFACE}")
-        self.sniffer = PacketSniffer(interface=config.NETWORK_INTERFACE)
+        self.sniffer = PacketSniffer()
+        print(f"\n🔍 Starting packet sniffer on interface: {self.sniffer.interface or 'scapy default'}")
         self.sniffer.start()
         
         # Wait a moment for sniffer to initialize
@@ -226,7 +231,7 @@ def print_banner():
     banner = """
     ╔═══════════════════════════════════════════════════════════╗
     ║                                                           ║
-    ║           🌐 Network Monitor for macOS 🌐                ║
+    ║        🌐 Network Monitor for macOS & Linux 🌐           ║
     ║                                                           ║
     ║     Real-time Network Traffic Analysis & Monitoring       ║
     ║                                                           ║

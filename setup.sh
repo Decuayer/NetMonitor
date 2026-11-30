@@ -10,9 +10,9 @@ echo "║                                                           ║"
 echo "╚═══════════════════════════════════════════════════════════╝"
 echo ""
 
-# Check if running on macOS
-if [[ "$OSTYPE" != "darwin"* ]]; then
-    echo "❌ This tool is designed for macOS only."
+# Check for a supported OS
+if [[ "$OSTYPE" != "darwin"* && "$OSTYPE" != "linux"* ]]; then
+    echo "❌ This tool supports macOS and Linux only."
     exit 1
 fi
 
@@ -58,9 +58,13 @@ echo ""
 
 # List available interfaces
 echo "Available network interfaces:"
-ifconfig | grep "^[a-z]" | cut -d: -f1 | while read iface; do
-    echo "  - $iface"
-done
+if command -v ip &> /dev/null; then
+    ip -br link | awk '{print "  - " $1}'
+else
+    ifconfig | grep "^[a-z]" | cut -d: -f1 | while read iface; do
+        echo "  - $iface"
+    done
+fi
 
 echo ""
 echo "✅ Setup complete!"
@@ -79,9 +83,9 @@ echo "Step 3: Open your browser and navigate to:"
 echo "  http://localhost:8501"
 echo ""
 echo "⚠️  IMPORTANT NOTES:"
-echo "  • The monitor MUST be run with sudo on macOS"
-echo "  • Make sure en0 is your active network interface"
-echo "  • Check config.py to change the interface if needed"
+echo "  • The monitor MUST be run with sudo (macOS and Linux)"
+echo "  • The default-route interface is used automatically"
+echo "  • Set NETMONITOR_INTERFACE to override it (e.g. en0, eth0, wlp2s0)"
 echo ""
 echo "📚 For more information, see README.md"
 echo ""

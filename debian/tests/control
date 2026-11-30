@@ -1,0 +1,15 @@
+# Smoke test: the installed CLI starts and finds its configuration.
+Test-Command: netmonitor --version && netmonitor info
+Depends: @
+Restrictions: superficial
+
+# Upstream unit tests against the installed package (not the source tree).
+Tests: unittests
+Depends: @, python3-all, python3-pytest
+Restrictions: allow-stderr
+
+# The service starts as the unprivileged 'netmonitor' user and holds only
+# the network capabilities. Needs a real systemd, so a container or VM.
+Tests: service
+Depends: @
+Restrictions: needs-root, isolation-container

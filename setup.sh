@@ -41,7 +41,7 @@ echo "📦 Installing dependencies..."
 echo ""
 
 # Install requirements
-pip3 install -r requirements.txt
+pip3 install .
 
 if [ $? -eq 0 ]; then
     echo ""
@@ -74,10 +74,10 @@ echo "║                    📖 QUICK START GUIDE                   ║"
 echo "╚═══════════════════════════════════════════════════════════╝"
 echo ""
 echo "Step 1: Start the Network Monitor (requires sudo)"
-echo "  $ sudo python3 monitor.py"
+echo "  $ sudo netmonitor run"
 echo ""
 echo "Step 2: In a new terminal, start the Dashboard"
-echo "  $ streamlit run dashboard.py"
+echo "  $ netmonitor dashboard"
 echo ""
 echo "Step 3: Open your browser and navigate to:"
 echo "  http://localhost:8501"

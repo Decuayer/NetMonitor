@@ -8,15 +8,11 @@ import pandas as pd
 import numpy as np
 import time
 from datetime import datetime, timedelta
-import sys
-import os
 from collections import Counter
 
-# Add parent directory to path for imports
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from data_aggregator import get_aggregator
-from database import NetworkDatabase
+# Absolute imports: streamlit runs this file as a script, not as a module
+from netmonitor.data_aggregator import get_aggregator
+from netmonitor.database import NetworkDatabase
 
 
 # Page configuration

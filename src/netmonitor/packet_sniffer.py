@@ -8,8 +8,8 @@ from scapy.all import sniff, IP, TCP, UDP
 import threading
 import queue
 from typing import Callable, Optional
-import config
-import platform_support
+from . import config
+from . import platform_support
 import time
 
 
@@ -234,7 +234,7 @@ def test_sniffer():
     if not platform_support.is_root():
         print("ERROR: This script must be run as root")
         print(platform_support.privilege_hint())
-        print("Usage: sudo python packet_sniffer.py")
+        print("Usage: sudo python3 -m netmonitor.packet_sniffer")
         sys.exit(1)
     
     print("Starting packet sniffer test...")

@@ -7,7 +7,7 @@ import sqlite3
 import threading
 from datetime import datetime
 from typing import List, Dict, Optional, Tuple
-import config
+from . import config
 
 
 class NetworkDatabase:

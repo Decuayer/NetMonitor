@@ -1,0 +1,66 @@
+"""
+Command-line interface: the `netmonitor` entry point.
+
+Heavy dependencies (scapy) are imported only inside the subcommand that
+needs them, so `netmonitor --help` and `netmonitor info` stay fast.
+"""
+
+import argparse
+import sys
+from typing import List, Optional
+
+from . import __version__, config, platform_support
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    from .monitor import main as run_monitor
+
+    run_monitor(interface=args.interface)
+    return 0
+
+
+def _cmd_info(args: argparse.Namespace) -> int:
+    iface = args.interface or config.NETWORK_INTERFACE or platform_support.default_interface()
+    print(f"netmonitor {__version__}")
+    print(f"platform:   {sys.platform}")
+    print(f"interface:  {iface or '(scapy default)'}")
+    print(f"database:   {config.DATABASE_PATH}")
+    print(f"root:       {'yes' if platform_support.is_root() else 'no'}")
+    print(f"lsof:       {'yes' if platform_support.has_lsof() else 'no'}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="netmonitor",
+        description="Per-application network traffic monitor.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+
+    # Options shared by subcommands
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "-i", "--interface", default=argparse.SUPPRESS,
+        help="interface to capture on (default: $NETMONITOR_INTERFACE or the default-route interface)",
+    )
+
+    sub = parser.add_subparsers(dest="command", metavar="COMMAND")
+    p_run = sub.add_parser("run", parents=[common], help="capture traffic (needs root); the default")
+    p_run.set_defaults(func=_cmd_run)
+    p_info = sub.add_parser("info", parents=[common], help="show detected interface and paths")
+    p_info.set_defaults(func=_cmd_info)
+
+    # Allow `netmonitor -i eth0` with no subcommand
+    parser.add_argument("-i", "--interface", help=argparse.SUPPRESS)
+    parser.set_defaults(func=_cmd_run)
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

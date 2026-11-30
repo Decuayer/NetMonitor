@@ -1,0 +1,10 @@
+#!/bin/sh
+# Copy the tests out of the source tree so Python imports the installed
+# netmonitor from /usr/lib/python3/dist-packages, not ./src.
+set -e
+cp -r tests "$AUTOPKGTEST_TMP/"
+cd "$AUTOPKGTEST_TMP"
+for py in $(py3versions -s); do
+    echo "=== $py ==="
+    "$py" -m pytest -v tests
+done

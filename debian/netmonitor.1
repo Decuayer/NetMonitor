@@ -1,0 +1,129 @@
+.TH NETMONITOR 1 "November 2026" "netmonitor 0.1.0" "User Commands"
+.SH NAME
+netmonitor \- per-application network traffic monitor
+.SH SYNOPSIS
+.B netmonitor
+.RB [ \-\-version ]
+.RI [ COMMAND ]
+.RI [ OPTIONS ]
+.br
+.B netmonitor run
+.RB [ \-i
+.IR interface ]
+.RB [ \-\-db
+.IR path ]
+.br
+.B netmonitor info
+.RB [ \-i
+.IR interface ]
+.RB [ \-\-db
+.IR path ]
+.br
+.B netmonitor dashboard
+.RB [ \-\-port
+.IR port ]
+.RB [ \-\-address
+.IR address ]
+.SH DESCRIPTION
+.B netmonitor
+captures TCP and UDP packets on a network interface, attributes each
+packet to the local process that owns the connection, resolves the remote
+address to a host name, assigns a category (Streaming, Social Media,
+Development, ...) and stores the result in an SQLite database.
+.PP
+Capturing requires root, or on Linux the
+.B CAP_NET_RAW
+capability. The packaged systemd service
+.B netmonitor.service
+runs as the unprivileged
+.B netmonitor
+user with only
+.B CAP_NET_RAW
+and
+.BR CAP_NET_ADMIN .
+Without root, connections of other users' processes may be reported as
+.IR Unknown ,
+because reading their
+.I /proc/<pid>/fd
+requires
+.BR CAP_SYS_PTRACE .
+.SH COMMANDS
+.TP
+.B run
+Capture in the foreground until interrupted with Ctrl+C or SIGTERM.
+This is the default when no command is given.
+.TP
+.B info
+Print the detected interface, the database path and whether the current
+process may capture packets.
+.TP
+.B dashboard
+Start the Streamlit web dashboard. The dashboard is not part of the
+Debian package; see
+.IR /usr/share/doc/netmonitor/README.Debian .
+.SH OPTIONS
+.TP
+.BR \-i ", " \-\-interface " \fIinterface\fR"
+Interface to capture on. Default: the
+.B NETMONITOR_INTERFACE
+environment variable, otherwise the interface carrying the default route.
+.TP
+.BI \-\-db " path"
+SQLite database to use. Overrides
+.BR NETMONITOR_DB .
+.TP
+.BI \-\-port " port"
+Dashboard port (default 8501).
+.TP
+.BI \-\-address " address"
+Dashboard listen address (default 127.0.0.1).
+.TP
+.B \-\-version
+Print the version and exit.
+.TP
+.BR \-h ", " \-\-help
+Print a usage summary and exit.
+.SH ENVIRONMENT
+.TP
+.B NETMONITOR_INTERFACE
+Interface to capture on.
+.TP
+.B NETMONITOR_DB
+Path of the SQLite database.
+.TP
+.B XDG_DATA_HOME
+Base directory for a non-root user's database (default
+.IR ~/.local/share ).
+.SH FILES
+.TP
+.I /var/lib/netmonitor/network_monitor.db
+Database written by the service, or by
+.B netmonitor
+run as root. Readable by members of the
+.B netmonitor
+group.
+.TP
+.I $XDG_DATA_HOME/netmonitor/network_monitor.db
+Database of a non-root user without
+.BR NETMONITOR_DB .
+.TP
+.I /usr/lib/systemd/system/netmonitor.service
+The systemd unit. Change settings with
+.BR "systemctl edit netmonitor" .
+.SH EXAMPLES
+.TP
+.B sudo systemctl enable \-\-now netmonitor
+Start capturing in the background now and at boot.
+.TP
+.B sudo netmonitor run \-i wlp2s0
+Capture on wlp2s0 in the foreground.
+.TP
+.B sqlite3 /var/lib/netmonitor/network_monitor.db 'SELECT app_name, SUM(packet_size) FROM connections GROUP BY app_name'
+Bytes per application.
+.SH NOTES
+Only capture traffic on networks you own or are allowed to monitor.
+IPv6 packets are not captured yet.
+.SH SEE ALSO
+.BR tcpdump (8),
+.BR systemd.exec (5),
+.BR capabilities (7)

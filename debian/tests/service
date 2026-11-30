@@ -1,0 +1,24 @@
+#!/bin/sh
+set -e
+systemctl start netmonitor
+
+# Wait up to 20 s for the main process to appear.
+for i in $(seq 20); do
+    pid=$(systemctl show -p MainPID --value netmonitor)
+    [ "$pid" != 0 ] && break
+    sleep 1
+done
+[ "$pid" != 0 ] || { journalctl -u netmonitor --no-pager; exit 1; }
+sleep 3
+systemctl is-active netmonitor
+
+uid=$(awk '/^Uid:/ {print $2}' /proc/"$pid"/status)
+[ "$uid" = "$(id -u netmonitor)" ] || { echo "runs as uid $uid"; exit 1; }
+
+# CAP_NET_ADMIN (12) and CAP_NET_RAW (13) and nothing else: 0x3000
+capeff=$(awk '/^CapEff:/ {print $2}' /proc/"$pid"/status)
+[ "$capeff" = 0000000000003000 ] || { echo "CapEff=$capeff"; exit 1; }
+
+test -f /var/lib/netmonitor/network_monitor.db
+systemctl stop netmonitor
+echo OK

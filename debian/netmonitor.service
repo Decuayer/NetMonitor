@@ -1,0 +1,54 @@
+[Unit]
+Description=Per-application network traffic monitor
+Documentation=man:netmonitor(1) file:///usr/share/doc/netmonitor/README.Debian
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/netmonitor run
+Restart=on-failure
+RestartSec=5
+
+# Unprivileged system user (created from /usr/lib/sysusers.d/netmonitor.conf)
+User=netmonitor
+Group=netmonitor
+
+# Raw packet sockets without root. CAP_NET_RAW opens AF_PACKET sockets,
+# CAP_NET_ADMIN lets the capture put the interface into promiscuous mode.
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+NoNewPrivileges=yes
+
+# Database in /var/lib/netmonitor, readable by the netmonitor group only.
+StateDirectory=netmonitor
+StateDirectoryMode=0750
+UMask=0027
+Environment=NETMONITOR_DB=/var/lib/netmonitor/network_monitor.db
+Environment=PYTHONUNBUFFERED=1
+# Choose an interface with: systemctl edit netmonitor
+#   [Service]
+#   Environment=NETMONITOR_INTERFACE=wlp2s0
+
+# Hardening. ProtectProc= is deliberately not set: the process mapper
+# needs to see /proc of other processes.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK AF_PACKET
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

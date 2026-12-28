@@ -1,9 +1,12 @@
+import csv
 import subprocess
 import sys
+from datetime import datetime
 
 import pytest
 
 from netmonitor import cli, paths
+from netmonitor.database import NetworkDatabase
 
 
 def _dashboard():
@@ -70,3 +73,57 @@ def test_dashboard_command_line():
     assert cmd[1:4] == ["-m", "streamlit", "run"]
     assert cmd[4] == dashboard.APP_PATH
     assert cmd[-4:] == ["--server.port", "9000", "--server.address", "0.0.0.0"]
+
+
+def _export(tmp_path, *options):
+    """Export three connections, one per hour from 08:00, and return the CSV rows."""
+    db, output = tmp_path / "x.db", tmp_path / "out.csv"
+    NetworkDatabase(str(db)).insert_batch([
+        {"timestamp": datetime(2026, 12, 1, hour).timestamp(), "app_name": f"café,{hour}", "pid": 7,
+         "source_ip": "10.0.0.1", "dest_ip": "1.1.1.1", "protocol": "TCP", "source_port": 5000,
+         "dest_port": 443, "packet_size": hour}
+        for hour in (8, 9, 10)
+    ])
+    assert cli.main(["export", "--db", str(db), "--output", str(output), *options]) == 0
+    with open(output, encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+@pytest.fixture
+def db_env(monkeypatch):
+    # main() sets this variable; let monkeypatch restore it
+    monkeypatch.setenv(paths.ENV_DB, "")
+
+
+def test_export_writes_header_and_rows(tmp_path, db_env):
+    rows = _export(tmp_path)
+    assert list(rows[0]) == cli.EXPORT_COLUMNS
+    assert [row["app_name"] for row in rows] == ["café,8", "café,9", "café,10"]
+    assert datetime.fromisoformat(rows[0]["timestamp"]) == datetime(2026, 12, 1, 8).astimezone()
+    assert rows[0]["dest_port"] == "443" and rows[0]["packet_size"] == "8"
+
+
+@pytest.mark.parametrize("options, sizes", [
+    (["--since", "2026-12-01T09:00:00"], ["9", "10"]),
+    (["--until", "2026-12-01T09:00:00"], ["8", "9"]),
+    (["--since", "2026-12-01T08:30:00", "--until", "2026-12-01T09:30:00"], ["9"]),
+    (["--since", "2026-12-02"], []),
+])
+def test_export_time_range(tmp_path, db_env, options, sizes):
+    assert [row["packet_size"] for row in _export(tmp_path, *options)] == sizes
+
+
+def test_export_without_database_creates_nothing(tmp_path, db_env, capsys):
+    db, output = tmp_path / "missing.db", tmp_path / "out.csv"
+    assert cli.main(["export", "--db", str(db), "--output", str(output)]) == 1
+    assert "No database" in capsys.readouterr().err
+    assert not db.exists() and not output.exists()
+
+
+def test_export_rejects_bad_ranges(tmp_path, db_env):
+    with pytest.raises(SystemExit) as error:
+        cli.main(["export", "--output", "x.csv", "--since", "yesterday"])
+    assert error.value.code == 2
+    NetworkDatabase(str(tmp_path / "x.db"))
+    assert cli.main(["export", "--db", str(tmp_path / "x.db"), "--output", str(tmp_path / "x.csv"),
+                     "--since", "2026-12-02", "--until", "2026-12-01"]) == 2

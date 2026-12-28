@@ -78,6 +78,13 @@ On Linux, a normal user's dashboard finds the root database automatically if tha
 netmonitor dashboard          # http://127.0.0.1:8501, this computer only
 ```
 
+Export the captured traffic to CSV, all of it or a time range:
+
+```bash
+netmonitor export --output traffic.csv
+netmonitor export --output morning.csv --since 2026-12-01T08:00:00 --until 2026-12-01T12:00:00
+```
+
 Run the tests:
 
 ```bash

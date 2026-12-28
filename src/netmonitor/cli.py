@@ -6,11 +6,18 @@ needs them, so `netmonitor --help` and `netmonitor info` stay fast.
 """
 
 import argparse
+import csv
 import os
 import sys
+from datetime import datetime
 from typing import List, Optional
 
 from . import __version__, config, paths, platform_support
+
+EXPORT_COLUMNS = [
+    "timestamp", "app_name", "pid", "source_ip", "source_port", "dest_ip", "dest_port",
+    "dest_hostname", "category", "protocol", "packet_size",
+]
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
@@ -49,6 +56,40 @@ def _cmd_info(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_export(args: argparse.Namespace) -> int:
+    from .database import NetworkDatabase
+
+    db_path = paths.reader_database_path()
+    if not os.path.exists(db_path):
+        print(f"No database at {db_path}: run 'netmonitor run' first or pass --db.", file=sys.stderr)
+        return 1
+    if args.since > args.until:
+        print("--since is later than --until.", file=sys.stderr)
+        return 2
+
+    rows = NetworkDatabase(db_path, reader=True).get_connections_by_timerange(args.since, args.until)
+    try:
+        with open(args.output, "w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=EXPORT_COLUMNS, extrasaction="ignore")
+            writer.writeheader()
+            for row in reversed(rows):  # oldest first
+                row["timestamp"] = datetime.fromtimestamp(row["timestamp"]).astimezone().isoformat()
+                writer.writerow(row)
+    except OSError as error:
+        print(f"Cannot write {args.output}: {error.strerror}", file=sys.stderr)
+        return 1
+    print(f"Exported {len(rows)} connections to {args.output}")
+    return 0
+
+
+def _timestamp(text: str) -> float:
+    try:
+        return datetime.fromisoformat(text).timestamp()
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"invalid date or time {text!r}: use YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS") from None
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="netmonitor",
@@ -80,6 +121,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_dash.set_defaults(func=_cmd_dashboard)
     p_info = sub.add_parser("info", parents=[common], help="show detected interface and paths")
     p_info.set_defaults(func=_cmd_info)
+    p_export = sub.add_parser("export", parents=[common], help="write the captured traffic to a CSV file")
+    p_export.add_argument("-o", "--output", required=True, metavar="FILE", help="CSV file to write")
+    p_export.add_argument("--since", type=_timestamp, default=float("-inf"), metavar="TIME",
+                          help="first moment to export, e.g. 2026-12-01 or 2026-12-01T08:00:00 (local time)")
+    p_export.add_argument("--until", type=_timestamp, default=float("inf"), metavar="TIME",
+                          help="last moment to export; a date alone means its first moment")
+    p_export.set_defaults(func=_cmd_export)
 
     # Allow `netmonitor -i eth0` with no subcommand
     parser.add_argument("-i", "--interface", help=argparse.SUPPRESS)

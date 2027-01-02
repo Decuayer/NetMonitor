@@ -1,5 +1,7 @@
 # NetMonitor
 
+[![Unit tests](https://github.com/Decuayer/NetMonitor/actions/workflows/ci.yml/badge.svg)](https://github.com/Decuayer/NetMonitor/actions/workflows/ci.yml)
+
 A per-application network traffic monitor for Linux and macOS, with a command-line capture tool and an optional web dashboard.
 
 ## Overview
@@ -98,12 +100,11 @@ pytest
 
 ## Roadmap
 
-1. Continuous integration on Linux and macOS
-2. Automatic data retention
-3. IPv6 support
-4. Option to turn off reverse DNS
-5. CSV export command
-6. Dashboard smoke test
+1. Automatic data retention
+2. IPv6 support
+3. Option to turn off reverse DNS
+4. CSV export command
+5. Dashboard smoke test
 
 ## Contributors
 
